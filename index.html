@@ -118,7 +118,9 @@ header{background:var(--sea);border-bottom:2px solid var(--ink);padding-top:env(
 .pgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:960px){.pgrid{grid-template-columns:minmax(0,1fr)}}
 .pt{min-width:100%}.pt input{width:100%;min-width:130px}
-.ps{min-width:100%}.ps th.n{min-width:150px}.ps td{min-width:110px}.ps td.pc{color:var(--brown);font-weight:600;min-width:90px}
+.ps{min-width:100%}.ps th.n{min-width:150px}.ps td{min-width:110px}.ps td.si{padding:0}.ps td.si input{width:100%;min-width:120px;font-weight:inherit}.ps td.si input::placeholder{color:var(--ink);opacity:.9}.ps td.si.ov input{color:var(--brown);font-weight:800}
+.shint{margin:8px 0 0;font-size:13px;color:var(--soft)}
+.ps td.pc{color:var(--brown);font-weight:600;min-width:90px}
 .pside .pmemo{margin-top:16px;max-width:none}
 .ch{margin:28px 0 4px;font-size:18px}.ch small{color:var(--soft);font-weight:400;font-size:13px;margin-left:6px}
 .cnote{margin:0 0 10px;font-size:14px;color:var(--soft)}
@@ -134,6 +136,7 @@ header{background:var(--sea);border-bottom:2px solid var(--ink);padding-top:env(
     <div class="xw"><table class="x pt" id="pT"><thead><tr><th class="g">구분</th><th class="n">항목</th><th>월 금액</th><th>연간 (×12)</th></tr></thead><tbody id="pRows"></tbody></table></div>
     <div class="pside">
       <div class="xw"><table class="x ps"><thead><tr><th class="n">요약</th><th>월</th><th>Income 대비</th><th>연간</th></tr></thead><tbody id="pSum"></tbody></table></div>
+      <p class="shint">요약은 왼쪽 표의 구분별 합계로 자동 계산돼요.</p>
       <div class="pmemo"><h3><label for="pMemo">메모</label> <small id="pMemoS"></small></h3><textarea id="pMemo" maxlength="5000" placeholder="예: 이자, 목돈 계획 등 자유롭게"></textarea></div>
     </div>
   </div>
@@ -695,7 +698,7 @@ const OLDG={in:'Income',out:'지출',save:'저축·투자'};
 const pGrp=r=>r.grp||OLDG[r.sec]||'지출';
 const isIn=g=>g==='Income';
 const months=()=>Array.from({length:12},(_,i)=>mk(i+1));
-const pRowsAll=()=>[...P.items.values()].filter(r=>r.kind!=='memo');
+const pRowsAll=()=>[...P.items.values()].filter(r=>r.kind!=='memo'&&r.kind!=='sum');
 function groups(){const m=new Map();for(const r of pRowsAll()){const g=pGrp(r),o=isIn(g)?-1:(r.gord??99),t=r.ts||0;const c=m.get(g);if(!c||o<c.o||(o===c.o&&t<c.t))m.set(g,{o,t})}
   return [...m.entries()].sort((a,b)=>a[1].o-b[1].o||a[1].t-b[1].t).map(e=>e[0])}
 const gColor=(g,gs)=>{const i=isIn(g)?0:Math.max(1,gs.filter(x=>!isIn(x)).indexOf(g)+1);const c=GCOL[i%GCOL.length];return `light-dark(${c[0]},${c[1]})`};
@@ -721,11 +724,19 @@ function renderPlan(){if($('#pgPlan').hidden)return;const list=pList(),gs=groups
       const y=tr.querySelector('[data-yt]');if(y)y.textContent=a!=null?won0(a*12):''}}
   const mm=$('#pMemo');if(mm!==document.activeElement){const d=P.items.get(memoId());mm.value=d?.text||''}
   const inc=list.filter(r=>isIn(pGrp(r))),outs=gs.filter(g=>!isIn(g)),rowsOf=g=>list.filter(r=>pGrp(r)===g),allOut=list.filter(r=>!isIn(pGrp(r)));
-  const I=gSum(inc)||0,O=gSum(allOut)||0,L=I-O;
+  const ov=k=>null; /* 요약은 항상 표 합계로 자동 계산 */
+  const autoI=gSum(inc)||0,I=ov('Income')??autoI;
+  const gAuto={},gv={};for(const g of outs){gAuto[g]=gSum(rowsOf(g));gv[g]=ov(g)??gAuto[g]}
+  const autoO=outs.reduce((s,g)=>s+(gv[g]||0),0),O=ov('__out')??autoO,autoL=I-O,L=ov('__left')??autoL;
   const pct=v=>I&&v!=null?(v/I*100).toFixed(2)+'%':'';
-  const srow=(label,v,cls,bg,sign)=>`<tr class="calc ${cls}"><th class="n lb" scope="row"${bg?` style="background:${bg}"`:''}>${esc(label)}</th><td${sign&&v<0?' class="neg"':''}>${v==null?'':(sign&&v>0?'+':'')+won0(v)}</td><td class="pc">${cls==='diff'||cls==='inc'?'':pct(v)}</td><td${sign&&v<0?' class="neg"':''}>${v==null?'':(sign&&v>0?'+':'')+won0(v*12)}</td></tr>`;
-  $('#pSum').innerHTML=list.length?srow('Income',I,'tot inc',gColor('Income',gs))+outs.map(g=>srow(g,gSum(rowsOf(g)),'grp',gColor(g,gs))).join('')+srow('나가는 돈 합계',O,'tot')+srow('남는 돈',L,'diff',null,true):'';
+  const srow=(key,label,v,auto,cls,bg,sign)=>{const o=ov(key)!=null;return `<tr class="calc ${cls}"><th class="n lb" scope="row"${bg?` style="background:${bg}"`:''}>${esc(label)}</th><td>${v==null?'':won0(v)}</td><td class="pc">${cls.includes('diff')||cls.includes('inc')?'':pct(v)}</td><td${sign&&v<0?' class="neg"':''}>${v==null?'':(sign&&v>0?'+':'')+won0(v*12)}</td></tr>`};
+  const PS=$('#pSum');if(!PS.contains(document.activeElement))PS.innerHTML=list.length?srow('Income','Income',I,autoI,'tot inc',gColor('Income',gs))+outs.map(g=>srow(g,g,gv[g],gAuto[g],'grp',gColor(g,gs))).join(''):'';
 }
+const PS=$('#pSum');
+PS.addEventListener('input',e=>{const inp=e.target.closest('input[data-sum]');if(!inp)return;const t=inp.value,neg=/^\s*-/.test(t),v=toN(t);inp.value=v==null?(neg?'-':''):fmtW(neg?-Math.abs(v):v)});
+PS.addEventListener('change',e=>{const inp=e.target.closest('input[data-sum]');if(!inp)return;const t=inp.value,v=toN(t),d=P.items.get('sum')||{id:'sum',kind:'sum',o:{}},o={...(d.o||{})};
+  if(v==null)delete o[inp.dataset.sum];else o[inp.dataset.sum]=/^\s*-/.test(t)?-Math.abs(v):v;inp.blur();pPut({id:'sum',kind:'sum',o})});
+PS.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const inp=e.target.closest('input[data-sum]');if(!inp)return;e.preventDefault();inp.blur()});
 const pT=$('#pT');
 pT.addEventListener('change',e=>{const inp=e.target.closest('input[data-amt]');if(!inp)return;const r=P.items.get(inp.closest('tr').dataset.id);if(!r)return;
   const v=toN(inp.value),x={...r};delete x.v;if(v==null)delete x.amt;else x.amt=v;inp.value=fmtW(v);pPut(x)});
