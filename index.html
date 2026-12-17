@@ -388,11 +388,11 @@ const pad2=n=>String(n).padStart(2,'0');
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
 const CATS={out:['식사','간식-커피','필요함','원함','기타'],in:['급여','부수입','용돈','이자·배당','기타 수입']};
 const LK='fin2027.items';
-const BUDGET={'식사':120000,'간식-커피':50000,'필요함':100000,'원함':230000,'기타':50000};
+const BUDGET={'식사':110000,'간식-커피':40000,'필요함':90000,'원함':220000,'기타':40000};
 const CCOL={'식사':'var(--c0)','간식-커피':'var(--c1)','필요함':'var(--c2)','원함':'var(--c3)','기타':'var(--c4)'};
 const col=c=>CCOL[c]||'var(--soft)';
 const chip=x=>`<span class="chip"><i class="dot" style="background:${x.type==='in'?'var(--inc)':col(x.cat)}"></i>${esc(x.cat)}</span>`;
-const BTOT=600000; /* 한 달 총예산 */
+const BTOT=550000; /* 한 달 총예산 */
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 const S={year:Math.max(2027,new Date().getFullYear()),month:1,day:null,q:'',type:'out',editing:null,limit:60,items:new Map()};
